@@ -31,7 +31,9 @@ def name_map():
 
 
 def latest_prices(tickers):
+    """종목별 (현재가, 전일대비%) 와 시세에서 확인된 시장 최신 거래일을 돌려준다."""
     res = {}
+    latest = None
     start = (dt.date.today() - dt.timedelta(days=12)).strftime("%Y-%m-%d")
     for t in tickers:
         try:
@@ -41,9 +43,12 @@ def latest_prices(tickers):
                 res[t] = (cur, (cur / prev - 1) * 100)
             elif len(df) == 1:
                 res[t] = (float(df["Close"].iloc[-1]), 0.0)
+            if len(df):
+                d = df.index.max().date()
+                latest = d if latest is None or d > latest else latest
         except Exception:
             pass
-    return res
+    return res, (latest.isoformat() if latest else None)
 
 
 def _cls(x):
@@ -121,7 +126,22 @@ def main():
 
     print(f"[리포트] {len(tickers)}종목 시세 조회 중...")
     names = name_map()
-    prices = latest_prices(tickers)
+    prices, market_date = latest_prices(tickers)
+
+    # 2026-12-03: 상태가 시장의 최신 거래일까지 갱신되지 않았으면 게시하지 않는다.
+    # multi_paper.py가 실패한 날에도 이 스크립트가 끝까지 돌아, 2026-06-30에 멈춘
+    # 보유종목에 당일 시세만 입힌 표를 GitHub Pages에 계속 덮어썼다(워크플로가 그
+    # 실패를 success로 보고했기 때문). 오늘 갱신되지 않은 상태는 숫자가 틀리므로
+    # 실패로 끝내 docs/를 건드리지 않는다.
+    if local:
+        state_last = max((st.get("last_date") or "" for st in local.values()), default="")
+        if not market_date:
+            print("[리포트] 시세를 한 종목도 받지 못해 최신 거래일을 확인할 수 없다 — 게시하지 않는다.")
+            raise SystemExit(1)
+        if state_last < market_date:
+            print(f"[리포트] 상태 마지막 처리일 {state_last or '없음'} < 시장 최신 거래일 {market_date}")
+            print("[리포트] 오늘 갱신되지 않은 상태다 — 잘못된 수치를 게시하지 않고 중단한다.")
+            raise SystemExit(1)
 
     blocks = ""
     blocks += "<h2>KIS 모의계좌 (실제 잔고)</h2>"

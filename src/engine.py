@@ -20,7 +20,9 @@ def _signals(price_data, strat):
 def _holdings_value(positions, sig, date):
     v = 0.0
     for t, pos in positions.items():
-        if date in sig[t].index and not pd.isna(sig[t].loc[date, "Close"]):
+        # sig에 없는 종목(시총 상위권에서 밀려난 보유종목, 상장폐지 등)에서 KeyError로
+        # 실행 전체가 죽지 않게 한다. 평가는 아래 else와 같은 규칙(진입가)을 쓴다.
+        if t in sig and date in sig[t].index and not pd.isna(sig[t].loc[date, "Close"]):
             v += pos["shares"] * float(sig[t].loc[date, "Close"])
         else:
             v += pos["shares"] * pos["entry_price"]
