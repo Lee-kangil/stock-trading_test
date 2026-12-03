@@ -24,14 +24,16 @@ MAX_POSITIONS = 10
 TOP_N = 200               # 시총 상위 N (1000까지 가능하나 느려짐)
 STATE_PATH = "data/multi_paper_state.json"
 LOG_PATH = "data/multi_paper_log.csv"
-FALLBACK = [
-    "005930", "000660", "035420", "035720", "005380", "000270", "051910",
-    "006400", "005490", "068270", "105560", "055550", "012330", "028260", "066570",
-]
 
 
 def build_universe(top_n=TOP_N):
-    """FinanceDataReader 종목목록에서 시총 상위 top_n 추출(현재 기준 근사)."""
+    """FinanceDataReader 종목목록에서 시총 상위 top_n 추출(현재 기준 근사).
+
+    실패하면 조용히 15종목으로 대신하지 않고 중단한다. 유니버스가 시총 상위 200에서
+    15종목으로 바뀌면 5개 전략의 정의 자체가 달라지고(같은 이름의 '실험'이 아니다),
+    기존 보유 종목이 시세 딕셔너리에 없어 엔진이 KeyError로 죽는다. 2026-06-30 이후
+    이 저장소의 페이퍼가 한 번도 갱신되지 않은 원인이 정확히 이 은폐된 폴백이었다.
+    """
     try:
         lst = fdr.StockListing("KRX")
         code_col = "Code" if "Code" in lst.columns else ("Symbol" if "Symbol" in lst.columns else lst.columns[0])
@@ -43,8 +45,11 @@ def build_universe(top_n=TOP_N):
         print(f"    시총 상위 {len(tickers)}종목 로드(FDR 기준)")
         return tickers
     except Exception as e:
-        print(f"    유니버스 빌드 실패({e}) → 기본 15종목")
-        return FALLBACK
+        print(f"    유니버스 빌드 실패({e})")
+        print("    시총 상위 200종목을 못 받으면 전략 정의가 달라지므로 폴백 없이 중단한다.")
+        print("    (KRX 종목목록은 GitHub 호스티드 러너에서 404/빈 목록으로 자주 실패한다 —")
+        print("     소스를 고치거나 국내 IP 러너로 옮긴 뒤 다시 실행할 것)")
+        raise SystemExit(1)
 
 
 def build_regime(start):
