@@ -1,0 +1,134 @@
+{
+  "generated_at": "2026-12-10T18:36:57+09:00",
+  "backfill_range": [
+    "2026-07-01",
+    "2026-12-03"
+  ],
+  "sim_range": [
+    "2026-07-01",
+    "2026-12-10"
+  ],
+  "days": 111,
+  "splits": [
+    {
+      "strategy": "하이킨아시",
+      "ticker": "290650",
+      "entry_price": 87900.0,
+      "adj_close_on_entry": 42778.0,
+      "ratio": 2.055
+    },
+    {
+      "strategy": "하이킨아시",
+      "ticker": "196170",
+      "entry_price": 361000.0,
+      "adj_close_on_entry": 277772.0,
+      "ratio": 1.3
+    }
+  ],
+  "errors": [],
+  "strategies": {
+    "골든크로스": {
+      "equity_0630": 19997870.0,
+      "equity_1203_backfilled": 18755339.0,
+      "equity_1210_backfilled": 18787139.0,
+      "equity_1210_recorded_before": 19997870.0,
+      "return_backfilled_%": -6.06,
+      "return_recorded_before_%": -0.01,
+      "n_buys": 21,
+      "n_sells": 21,
+      "n_stop": 10,
+      "n_exit_signal": 11,
+      "n_time": 0,
+      "positions_1210": {
+        "089860": {
+          "shares": 53,
+          "entry_price": 36700.0,
+          "entry_date": "2026-07-21"
+        }
+      },
+      "cash_1210": 15691939.441443006,
+      "min_equity": 18674550.0
+    },
+    "ADX추세": {
+      "equity_0630": 18814287.0,
+      "equity_1203_backfilled": 12500616.0,
+      "equity_1210_backfilled": 12526116.0,
+      "equity_1210_recorded_before": 14001028.0,
+      "return_backfilled_%": -37.37,
+      "return_recorded_before_%": -29.99,
+      "n_buys": 82,
+      "n_sells": 90,
+      "n_stop": 27,
+      "n_exit_signal": 63,
+      "n_time": 0,
+      "positions_1210": {
+        "012510": {
+          "shares": 15,
+          "entry_price": 120000.0,
+          "entry_date": "2026-06-23"
+        },
+        "012750": {
+          "shares": 17,
+          "entry_price": 82400.0,
+          "entry_date": "2026-09-23"
+        }
+      },
+      "cash_1210": 8917315.526002513,
+      "min_equity": 12340499.0
+    },
+    "듀얼모멘텀": {
+      "equity_0630": 18651467.0,
+      "equity_1203_backfilled": 12500719.0,
+      "equity_1210_backfilled": 12500719.0,
+      "equity_1210_recorded_before": 13418357.0,
+      "return_backfilled_%": -37.5,
+      "return_recorded_before_%": -32.91,
+      "n_buys": 28,
+      "n_sells": 38,
+      "n_stop": 24,
+      "n_exit_signal": 14,
+      "n_time": 0,
+      "positions_1210": {},
+      "cash_1210": 12500719.254540006,
+      "min_equity": 12500719.0
+    },
+    "하이킨아시": {
+      "equity_0630": 17760891.0,
+      "equity_1203_backfilled": 12320937.0,
+      "equity_1210_backfilled": 12320937.0,
+      "equity_1210_recorded_before": 15125946.0,
+      "return_backfilled_%": -38.4,
+      "return_recorded_before_%": -24.37,
+      "n_buys": 82,
+      "n_sells": 91,
+      "n_stop": 13,
+      "n_exit_signal": 78,
+      "n_time": 0,
+      "positions_1210": {
+        "012510": {
+          "shares": 15,
+          "entry_price": 120000.0,
+          "entry_date": "2026-06-24"
+        }
+      },
+      "cash_1210": 10520936.80070831,
+      "min_equity": 12320937.0
+    },
+    "Minervini": {
+      "equity_0630": 19355872.0,
+      "equity_1203_backfilled": 13006107.0,
+      "equity_1210_backfilled": 13006107.0,
+      "equity_1210_recorded_before": 17721141.0,
+      "return_backfilled_%": -34.97,
+      "return_recorded_before_%": -11.39,
+      "n_buys": 83,
+      "n_sells": 86,
+      "n_stop": 39,
+      "n_exit_signal": 47,
+      "n_time": 0,
+      "positions_1210": {},
+      "cash_1210": 13006107.399608806,
+      "min_equity": 13006107.0
+    }
+  }
+}

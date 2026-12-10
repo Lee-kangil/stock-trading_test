@@ -53,6 +53,24 @@ def latest_prices(tickers):
     return res, (latest.isoformat() if latest else None), last_dates
 
 
+def index_last_date():
+    """보유 종목이 0개일 때(2026-12-10 리셋 직후) 기준 거래일을 잡는 폴백.
+
+    로컬 5전략에 보유 종목이 없으면 latest_prices()가 조회할 종목이 없어 시장 최신
+    거래일을 알 수 없고, 아래 게시 가드가 '최신 거래일 확인 불가'로 리포트를 아예
+    만들지 않는다. 그때 코스피(KS11)의 확정 봉 날짜를 시장 기준일로 쓴다.
+    상태 파일을 읽기만 하므로 매매 로직·수치는 바뀌지 않는다.
+    """
+    try:
+        start = (dt.date.today() - dt.timedelta(days=20)).strftime("%Y-%m-%d")
+        df = fdr.DataReader("KS11", start)
+        finals = [x.date() for x in df.index if market_calendar.bar_is_final(x.date())]
+        return max(finals) if finals else None
+    except Exception as e:
+        print(f"[리포트] 지수 기준일 조회 실패({e})")
+        return None
+
+
 def _cls(x):
     return "pos" if x >= 0 else "neg"
 
@@ -129,6 +147,12 @@ def main():
     print(f"[리포트] {len(tickers)}종목 시세 조회 중...")
     names = name_map()
     prices, market_date, last_dates = latest_prices(tickers)
+    # 2026-12-10 리셋: 보유 종목이 하나도 없으면 종목 시세로는 기준 거래일을 못 잡는다.
+    # 그 경우에만 코스피 지수의 확정 봉으로 시장 기준일을 대신한다.
+    if not tickers:
+        idx_date = index_last_date()
+        market_date = idx_date.isoformat() if idx_date else None
+        last_dates = [idx_date] if idx_date else []
 
     # 2026-12-03: 상태가 시장의 최신 거래일까지 갱신되지 않았으면 게시하지 않는다.
     # multi_paper.py가 실패한 날에도 이 스크립트가 끝까지 돌아, 2026-06-30에 멈춘
