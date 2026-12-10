@@ -11,6 +11,9 @@ import json
 import datetime as dt
 import FinanceDataReader as fdr
 
+import market_calendar
+import universe
+
 LOCAL_STATE = "data/multi_paper_state.json"
 LIVE_STATE = "data/live_state.json"
 CAP_LOCAL = 20_000_000
@@ -19,21 +22,15 @@ OUT_DIR = "data"
 
 
 def name_map():
-    try:
-        lst = fdr.StockListing("KRX")
-        code = "Code" if "Code" in lst.columns else "Symbol"
-        nm = "Name" if "Name" in lst.columns else None
-        if nm is None:
-            return {}
-        return {str(c).zfill(6): str(n) for c, n in zip(lst[code], lst[nm])}
-    except Exception:
-        return {}
+    """종목코드 → 종목명. KRX 직접 조회가 404로 막힌 러너에서도 이름이 나오도록 universe를 쓴다."""
+    return universe.name_map()
 
 
 def latest_prices(tickers):
-    """종목별 (현재가, 전일대비%) 와 시세에서 확인된 시장 최신 거래일을 돌려준다."""
+    """종목별 (현재가, 전일대비%)·종목별 마지막 봉 날짜·시장 최신 거래일을 돌려준다."""
     res = {}
     latest = None
+    last_dates = []
     start = (dt.date.today() - dt.timedelta(days=12)).strftime("%Y-%m-%d")
     for t in tickers:
         try:
@@ -46,9 +43,14 @@ def latest_prices(tickers):
             if len(df):
                 d = df.index.max().date()
                 latest = d if latest is None or d > latest else latest
+                # 확정된 마지막 봉 날짜(오늘 장중 반쪽 봉은 건너뛴다)
+                final = next((x.date() for x in reversed(df.index)
+                              if market_calendar.bar_is_final(x.date())), None)
+                if final:
+                    last_dates.append(final)
         except Exception:
             pass
-    return res, (latest.isoformat() if latest else None)
+    return res, (latest.isoformat() if latest else None), last_dates
 
 
 def _cls(x):
@@ -126,7 +128,7 @@ def main():
 
     print(f"[리포트] {len(tickers)}종목 시세 조회 중...")
     names = name_map()
-    prices, market_date = latest_prices(tickers)
+    prices, market_date, last_dates = latest_prices(tickers)
 
     # 2026-12-03: 상태가 시장의 최신 거래일까지 갱신되지 않았으면 게시하지 않는다.
     # multi_paper.py가 실패한 날에도 이 스크립트가 끝까지 돌아, 2026-06-30에 멈춘
@@ -138,8 +140,17 @@ def main():
         if not market_date:
             print("[리포트] 시세를 한 종목도 받지 못해 최신 거래일을 확인할 수 없다 — 게시하지 않는다.")
             raise SystemExit(1)
-        if state_last < market_date:
-            print(f"[리포트] 상태 마지막 처리일 {state_last or '없음'} < 시장 최신 거래일 {market_date}")
+        # 2026-12-10: '오늘' 봉이 아직 장중 값이면(확정 전) 그것을 최신 거래일로 치지 않는다.
+        # 그래야 장중에 시작된 지연 실행이 정상 게시를 실패로 만들지 않는다.
+        final_dates = [d for d in last_dates if market_calendar.bar_is_final(d)]
+        market_final = max(final_dates).isoformat() if final_dates else None
+        if market_final is None:
+            print("[리포트] 확정된 시세를 한 종목도 받지 못해 최신 거래일을 확인할 수 없다 — 게시하지 않는다.")
+            raise SystemExit(1)
+        if market_final < market_date:
+            print(f"[리포트] {market_date} 봉은 아직 확정 전(장중 값)이다 — 상태 기준일 {market_final}로 본다.")
+        if state_last < market_final:
+            print(f"[리포트] 상태 마지막 처리일 {state_last or '없음'} < 시장 최신 거래일 {market_final}")
             print("[리포트] 오늘 갱신되지 않은 상태다 — 잘못된 수치를 게시하지 않고 중단한다.")
             raise SystemExit(1)
 

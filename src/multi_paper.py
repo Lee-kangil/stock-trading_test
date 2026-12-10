@@ -17,39 +17,31 @@ import pandas as pd
 from backtest import CostModel
 from strategies import STRATEGIES
 from engine import step_latest
+import market_calendar
+import universe
 
 CAPITAL = 20_000_000      # 전략당 2천만 (총 1억을 5전략에 균등 배분)
 WEIGHT = 0.10
 MAX_POSITIONS = 10
 TOP_N = 200               # 시총 상위 N (1000까지 가능하나 느려짐)
-STATE_PATH = "data/multi_paper_state.json"
-LOG_PATH = "data/multi_paper_log.csv"
+STATE_PATH = os.environ.get("PAPER_STATE_PATH", "data/multi_paper_state.json")
+LOG_PATH = os.environ.get("PAPER_LOG_PATH", "data/multi_paper_log.csv")
 
 
 def build_universe(top_n=TOP_N):
-    """FinanceDataReader 종목목록에서 시총 상위 top_n 추출(현재 기준 근사).
+    """시총 상위 top_n 종목코드.
 
-    실패하면 조용히 15종목으로 대신하지 않고 중단한다. 유니버스가 시총 상위 200에서
-    15종목으로 바뀌면 5개 전략의 정의 자체가 달라지고(같은 이름의 '실험'이 아니다),
-    기존 보유 종목이 시세 딕셔너리에 없어 엔진이 KeyError로 죽는다. 2026-06-30 이후
-    이 저장소의 페이퍼가 한 번도 갱신되지 않은 원인이 정확히 이 은폐된 폴백이었다.
+    유니버스 조회는 universe 모듈이 맡는다(FDR 캐시 CSV → KIS 마스터파일 → FDR 직접
+    조회 순). GitHub 호스티드 러너(해외 IP)에서 KRX 직접 조회가 404로 막혀도 시총 상위
+    200종목을 받아 온다. 모든 소스가 실패하면 universe 쪽에서 폴백 없이 중단한다 —
+    유니버스가 시총 상위 200에서 15종목으로 바뀌면 5개 전략의 정의 자체가 달라지고
+    (같은 이름의 '실험'이 아니다), 기존 보유 종목이 시세 딕셔너리에 없어 엔진이
+    KeyError로 죽는다. 2026-06-30 이후 이 저장소의 페이퍼가 한 번도 갱신되지 않은
+    원인이 정확히 이 은폐된 폴백이었다.
     """
-    try:
-        lst = fdr.StockListing("KRX")
-        code_col = "Code" if "Code" in lst.columns else ("Symbol" if "Symbol" in lst.columns else lst.columns[0])
-        if "Marcap" in lst.columns:
-            lst = lst.dropna(subset=["Marcap"]).sort_values("Marcap", ascending=False)
-        tickers = [str(c).zfill(6) for c in lst[code_col].tolist()][:top_n]
-        if not tickers:
-            raise RuntimeError("목록 비어있음")
-        print(f"    시총 상위 {len(tickers)}종목 로드(FDR 기준)")
-        return tickers
-    except Exception as e:
-        print(f"    유니버스 빌드 실패({e})")
-        print("    시총 상위 200종목을 못 받으면 전략 정의가 달라지므로 폴백 없이 중단한다.")
-        print("    (KRX 종목목록은 GitHub 호스티드 러너에서 404/빈 목록으로 자주 실패한다 —")
-        print("     소스를 고치거나 국내 IP 러너로 옮긴 뒤 다시 실행할 것)")
-        raise SystemExit(1)
+    tickers = universe.build_universe(top_n=top_n)
+    print(f"    시총 상위 {len(tickers)}종목 로드")
+    return tickers
 
 
 def build_regime(start):
@@ -90,9 +82,18 @@ def main():
         except Exception:
             pass
     if not data:
-        print("시세 로드 실패. 종료.")
+        print("시세 로드 실패 — 상태를 건드리지 않고 실패로 끝낸다.")
+        raise SystemExit(1)
+    latest_date = max(df.index.max() for df in data.values()).date()
+    latest = str(latest_date)
+
+    # 2026-12-10: cron 지연으로 장중(09:34 KST)에 시작된 실행이 '오늘'의 반쪽 봉으로
+    # 상태를 갱신해 버리는 것을 막는다. 갱신하면 그날 페이퍼가 잘못된 값으로 고정되고
+    # 마감 후 정규 실행은 '이미 처리된 거래일'로 건너뛴다.
+    if not market_calendar.bar_is_final(latest_date):
+        print(f"    최신 봉 {latest}이 아직 장중 값이다(확정 전) — 상태를 갱신하지 않고 건너뛴다.")
+        print("    장 마감(15:30 KST) 이후 실행하면 그날 봉으로 갱신된다.")
         return
-    latest = str(max(df.index.max() for df in data.values()).date())
 
     # 시장 레짐 점검 (하락장이면 신규 매수 차단)
     regime = build_regime(start)
